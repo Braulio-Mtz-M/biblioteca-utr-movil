@@ -1,5 +1,6 @@
 import { apiFetch } from './apiFetch';
 
+// --- Auth (Pantallas 1 y 2) ---
 export const loginRequest = (credentials) =>
   apiFetch('/api/auth/login', {
     method: 'POST',
@@ -12,6 +13,7 @@ export const registerRequest = (userData) =>
     body: JSON.stringify({ ...userData, rol: 'USER' }),
   });
 
+// --- Catálogo y Gestión de Libros (Pantallas A1 y A4.1) ---
 export const getBooksRequest = (search = '', categoria = '') => {
   const params = new URLSearchParams();
   if (search.trim()) params.append('search', search.trim());
@@ -20,6 +22,25 @@ export const getBooksRequest = (search = '', categoria = '') => {
   return apiFetch(`/api/books${queryString}`);
 };
 
+export const createBookRequest = (bookData) =>
+  apiFetch('/api/books', {
+    method: 'POST',
+    body: JSON.stringify({
+      ...bookData,
+      stockTotal: Number(bookData.stockTotal),
+    }),
+  });
+
+export const updateBookRequest = (id, bookData) =>
+  apiFetch(`/api/books/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify({
+      ...bookData,
+      stockTotal: Number(bookData.stockTotal),
+    }),
+  });
+
+// --- Préstamos y Devoluciones (Pantallas A2, A3 y A4.2) ---
 export const createLoanRequest = (loanPayload) =>
   apiFetch('/api/loans/books', {
     method: 'POST',
@@ -27,3 +48,18 @@ export const createLoanRequest = (loanPayload) =>
   });
 
 export const getLoansRequest = () => apiFetch('/api/loans/books');
+
+export const returnLoanRequest = (loanId, observaciones) =>
+  apiFetch(`/api/loans/books/${loanId}/return`, {
+    method: 'PATCH',
+    body: JSON.stringify({ observaciones }),
+  });
+
+// --- Gestión de Usuarios (Pantallas 3 y A4.3) ---
+export const getUsersRequest = () => apiFetch('/api/users');
+
+export const updateUserRoleRequest = (userId, rol) =>
+  apiFetch(`/api/users/${userId}/role`, {
+    method: 'PATCH',
+    body: JSON.stringify({ rol }),
+  });
