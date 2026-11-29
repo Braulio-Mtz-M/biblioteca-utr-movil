@@ -1,5 +1,5 @@
 import React from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -11,19 +11,10 @@ import { LoginScreen } from './src/screens/LoginScreen';
 import { RegisterScreen } from './src/screens/RegisterScreen';
 import { CatalogScreen } from './src/screens/CatalogScreen';
 import { MyLoansScreen } from './src/screens/MyLoansScreen';
+import { AdminScreen } from './src/screens/AdminScreen';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
-
-function AdminPlaceholderScreen() {
-  return (
-    <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F8FAFC' }}>
-      <Text style={{ fontSize: 18, fontWeight: '700', color: '#0F172A' }}>
-        Panel Admin (Hito 3)
-      </Text>
-    </View>
-  );
-}
 
 function MainTabs() {
   const { isAdmin } = useAuth();
@@ -55,7 +46,7 @@ function MainTabs() {
       {isAdmin && (
         <Tab.Screen
           name="Admin"
-          component={AdminPlaceholderScreen}
+          component={AdminScreen}
           options={{
             title: 'Admin',
             tabBarIcon: ({ color, size }) => <Shield color={color} size={size} />,
