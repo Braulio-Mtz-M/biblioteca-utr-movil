@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -12,10 +12,12 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Edit3, Plus, Search, X } from 'lucide-react-native';
+import { Edit3, LogOut, Plus, RefreshCw, Search, UserX, X } from 'lucide-react-native';
 import { useAuth } from '../context/AuthContext';
+import { generateISBN } from '../utils/isbnGenerator';
 import {
   createBookRequest,
+  deactivateUserRequest,
   getBooksRequest,
   getLoansRequest,
   getUsersRequest,
@@ -24,18 +26,18 @@ import {
   updateUserRoleRequest,
 } from '../services/bibliotecaService';
 
-const CATEGORIAS = ['Software', 'Redes', 'Bases de Datos', 'Seguridad', 'Matemáticas'];
+const DEFAULT_CATEGORIES = ['Software', 'Redes', 'Bases de Datos', 'Seguridad', 'Matemáticas'];
 
-const INITIAL_BOOK_FORM = {
-  isbn: '',
+const buildInitialBookForm = () => ({
+  isbn: generateISBN(),
   titulo: '',
   autor: '',
   categoria: 'Software',
   stockTotal: '',
-};
+});
 
 export function AdminScreen() {
-  const { user: currentUser } = useAuth();
+  const { user: currentUser, logout } = useAuth();
   const [activeTab, setActiveTab] = useState('libros');
 
   // --- Estado Pestaña 1: Libros ---
@@ -43,7 +45,9 @@ export function AdminScreen() {
   const [loadingBooks, setLoadingBooks] = useState(false);
   const [bookModalVisible, setBookModalVisible] = useState(false);
   const [editingBookId, setEditingBookId] = useState(null);
-  const [bookForm, setBookForm] = useState(INITIAL_BOOK_FORM);
+  const [bookForm, setBookForm] = useState(buildInitialBookForm);
+  const [isCustomCategory, setIsCustomCategory] = useState(false);
+  const [customCategory, setCustomCategory] = useState('');
   const [savingBook, setSavingBook] = useState(false);
 
   // --- Estado Pestaña 2: Préstamos Activos ---
@@ -57,7 +61,12 @@ export function AdminScreen() {
   const [users, setUsers] = useState([]);
   const [userSearch, setUserSearch] = useState('');
   const [loadingUsers, setLoadingUsers] = useState(false);
-  const [updatingRoleId, setUpdatingRoleId] = useState(null);
+  const [processingUserId, setProcessingUserId] = useState(null);
+
+  const availableCategories = useMemo(() => {
+    const bookCats = books.map((b) => b.categoria).filter(Boolean);
+    return Array.from(new Set([...DEFAULT_CATEGORIES, ...bookCats]));
+  }, [books]);
 
   useEffect(() => {
     if (activeTab === 'libros') fetchBooks();
@@ -110,14 +119,18 @@ export function AdminScreen() {
 
   const handleOpenCreateBook = () => {
     setEditingBookId(null);
-    setBookForm(INITIAL_BOOK_FORM);
+    setIsCustomCategory(false);
+    setCustomCategory('');
+    setBookForm(buildInitialBookForm());
     setBookModalVisible(true);
   };
 
   const handleSelect = (book) => {
     setEditingBookId(book.id);
+    setIsCustomCategory(false);
+    setCustomCategory('');
     setBookForm({
-      isbn: book.isbn || '',
+      isbn: book.isbn || generateISBN(),
       titulo: book.titulo || '',
       autor: book.autor || '',
       categoria: book.categoria || 'Software',
@@ -127,25 +140,29 @@ export function AdminScreen() {
   };
 
   const handleSubmit = async () => {
+    const finalCategory = isCustomCategory ? customCategory.trim() : bookForm.categoria.trim();
+
     if (
       !bookForm.isbn.trim() ||
       !bookForm.titulo.trim() ||
       !bookForm.autor.trim() ||
-      !bookForm.categoria.trim() ||
+      !finalCategory ||
       !bookForm.stockTotal
     ) {
-      Alert.alert('Campos requeridos', 'Completa todos los campos del libro.');
+      Alert.alert('Campos requeridos', 'Completa todos los campos del libro y su categoría.');
       return;
     }
+
+    const payload = { ...bookForm, categoria: finalCategory };
 
     try {
       setSavingBook(true);
       if (editingBookId) {
-        await updateBookRequest(editingBookId, bookForm);
+        await updateBookRequest(editingBookId, payload);
         Alert.alert('Éxito', 'Libro actualizado correctamente.');
       } else {
-        await createBookRequest(bookForm);
-        Alert.alert('Éxito', 'Libro registrado correctamente.');
+        await createBookRequest(payload);
+        Alert.alert('Éxito', `Libro registrado con ISBN ${payload.isbn}.`);
       }
       setBookModalVisible(false);
       fetchBooks();
@@ -191,7 +208,7 @@ export function AdminScreen() {
     }
 
     try {
-      setUpdatingRoleId(targetUser.id);
+      setProcessingUserId(targetUser.id);
       await updateUserRoleRequest(targetUser.id, newRole);
       setUsers((prev) =>
         prev.map((u) => (u.id === targetUser.id ? { ...u, rol: newRole } : u))
@@ -200,8 +217,41 @@ export function AdminScreen() {
     } catch (err) {
       Alert.alert('Error', err.message || 'No se pudo cambiar el rol.');
     } finally {
-      setUpdatingRoleId(null);
+      setProcessingUserId(null);
     }
+  };
+
+  const handleDeactivateUser = (targetUser) => {
+    if (targetUser.id === currentUser?.id) {
+      Alert.alert('Acción no permitida', 'No puedes dar de baja tu propia cuenta.');
+      return;
+    }
+
+    Alert.alert(
+      'Confirmar baja',
+      `¿Seguro que deseas dar de baja a ${targetUser.nombre} (${targetUser.matricula})?`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Dar de baja',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              setProcessingUserId(targetUser.id);
+              await deactivateUserRequest(targetUser.id);
+              setUsers((prev) =>
+                prev.map((u) => (u.id === targetUser.id ? { ...u, activo: false } : u))
+              );
+              Alert.alert('Usuario dado de baja', `${targetUser.nombre} fue desactivado.`);
+            } catch (err) {
+              Alert.alert('Error', err.message || 'No se pudo dar de baja al usuario.');
+            } finally {
+              setProcessingUserId(null);
+            }
+          },
+        },
+      ]
+    );
   };
 
   const filteredUsers = users.filter((u) => {
@@ -223,7 +273,7 @@ export function AdminScreen() {
           <Text style={styles.cardTitle}>{item.titulo}</Text>
           <Text style={styles.cardSub}>{item.autor}</Text>
           <Text style={styles.cardMeta}>
-            ISBN: {item.isbn} · Disponible: {item.stockDisponible}
+            {item.categoria} · ISBN: {item.isbn} · Disp: {item.stockDisponible}
           </Text>
         </View>
         <Pressable style={styles.btnEdit} onPress={() => handleSelect(item)}>
@@ -268,15 +318,16 @@ export function AdminScreen() {
 
   const renderUserItem = ({ item }) => {
     const isSelf = item.id === currentUser?.id;
-    const isUpdating = updatingRoleId === item.id;
+    const isInactive = item.activo === false;
+    const isBusy = processingUserId === item.id;
 
     return (
-      <View style={styles.card}>
+      <View style={[styles.card, isInactive && { opacity: 0.65 }]}>
         <View style={styles.rowBetween}>
           <Text style={styles.cardTitle}>{item.nombre}</Text>
-          <View style={[styles.badge, item.activo !== false ? styles.bgSuccess : styles.bgDanger]}>
-            <Text style={item.activo !== false ? styles.textSuccess : styles.textDanger}>
-              {item.activo !== false ? 'Activo' : 'Inactivo'}
+          <View style={[styles.badge, !isInactive ? styles.bgSuccess : styles.bgDanger]}>
+            <Text style={!isInactive ? styles.textSuccess : styles.textDanger}>
+              {!isInactive ? 'Activo' : 'Baja'}
             </Text>
           </View>
         </View>
@@ -289,9 +340,9 @@ export function AdminScreen() {
             style={[
               styles.roleOption,
               item.rol === 'USER' && styles.roleOptionActive,
-              (isSelf || isUpdating) && { opacity: 0.6 },
+              (isSelf || isBusy || isInactive) && { opacity: 0.6 },
             ]}
-            disabled={isSelf || isUpdating}
+            disabled={isSelf || isBusy || isInactive}
             onPress={() => handleRoleChange(item, 'USER')}
           >
             <Text style={[styles.roleOptionText, item.rol === 'USER' && styles.roleOptionTextActive]}>
@@ -303,9 +354,9 @@ export function AdminScreen() {
             style={[
               styles.roleOption,
               item.rol === 'ADMIN' && styles.roleOptionActive,
-              (isSelf || isUpdating) && { opacity: 0.6 },
+              (isSelf || isBusy || isInactive) && { opacity: 0.6 },
             ]}
-            disabled={isSelf || isUpdating}
+            disabled={isSelf || isBusy || isInactive}
             onPress={() => handleRoleChange(item, 'ADMIN')}
           >
             <Text
@@ -315,15 +366,30 @@ export function AdminScreen() {
             </Text>
           </Pressable>
         </View>
+
+        {!isInactive && !isSelf && (
+          <Pressable
+            style={[styles.btnDanger, isBusy && { opacity: 0.6 }]}
+            disabled={isBusy}
+            onPress={() => handleDeactivateUser(item)}
+          >
+            <UserX size={15} color="#991B1B" />
+            <Text style={styles.btnDangerText}>Dar de baja usuario</Text>
+          </Pressable>
+        )}
       </View>
     );
   };
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <Text style={styles.headerTitle}>Panel Admin</Text>
+      <View style={styles.headerRow}>
+        <Text style={styles.headerTitle}>Panel Admin</Text>
+        <Pressable onPress={logout} style={styles.logoutBtn}>
+          <LogOut size={18} color="#991B1B" />
+        </Pressable>
+      </View>
 
-      {/* Selector Segmentado de 3 Pestañas */}
       <View style={styles.segmentContainer}>
         <Pressable
           style={[styles.segmentBtn, activeTab === 'libros' && styles.segmentBtnActive]}
@@ -439,14 +505,25 @@ export function AdminScreen() {
             </View>
 
             <ScrollView showsVerticalScrollIndicator={false}>
-              <Text style={styles.label}>ISBN</Text>
-              <TextInput
-                style={[styles.input, editingBookId && { backgroundColor: '#F1F5F9' }]}
-                placeholder="978-0132350884"
-                editable={!editingBookId}
-                value={bookForm.isbn}
-                onChangeText={(t) => handleChange('isbn', t)}
-              />
+              <Text style={styles.label}>ISBN (Asignación automática)</Text>
+              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
+                <TextInput
+                  style={[
+                    styles.input,
+                    { flex: 1, marginBottom: 0, backgroundColor: '#F1F5F9', color: '#475569' },
+                  ]}
+                  editable={false}
+                  value={bookForm.isbn}
+                />
+                {!editingBookId && (
+                  <Pressable
+                    style={styles.btnRegenerate}
+                    onPress={() => handleChange('isbn', generateISBN())}
+                  >
+                    <RefreshCw size={18} color="#1E3A8A" />
+                  </Pressable>
+                )}
+              </View>
 
               <Text style={styles.label}>Título</Text>
               <TextInput
@@ -470,12 +547,15 @@ export function AdminScreen() {
                 showsHorizontalScrollIndicator={false}
                 style={{ marginBottom: 12 }}
               >
-                {CATEGORIAS.map((cat) => {
-                  const selected = bookForm.categoria === cat;
+                {availableCategories.map((cat) => {
+                  const selected = !isCustomCategory && bookForm.categoria === cat;
                   return (
                     <Pressable
                       key={cat}
-                      onPress={() => handleChange('categoria', cat)}
+                      onPress={() => {
+                        setIsCustomCategory(false);
+                        handleChange('categoria', cat);
+                      }}
                       style={[styles.catChip, selected && styles.catChipActive]}
                     >
                       <Text style={[styles.catChipText, selected && styles.catChipTextActive]}>
@@ -484,7 +564,30 @@ export function AdminScreen() {
                     </Pressable>
                   );
                 })}
+                <Pressable
+                  onPress={() => {
+                    setIsCustomCategory(true);
+                    setCustomCategory('');
+                  }}
+                  style={[styles.catChip, isCustomCategory && styles.catChipActive]}
+                >
+                  <Text style={[styles.catChipText, isCustomCategory && styles.catChipTextActive]}>
+                    + Nueva
+                  </Text>
+                </Pressable>
               </ScrollView>
+
+              {isCustomCategory && (
+                <>
+                  <Text style={styles.label}>Nueva categoría</Text>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Ej. Inteligencia Artificial"
+                    value={customCategory}
+                    onChangeText={setCustomCategory}
+                  />
+                </>
+              )}
 
               <Text style={styles.label}>Stock Total</Text>
               <TextInput
@@ -561,14 +664,16 @@ export function AdminScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F8FAFC' },
-  headerTitle: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: '#0F172A',
+  headerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     paddingHorizontal: 16,
     paddingTop: 12,
     paddingBottom: 10,
   },
+  headerTitle: { fontSize: 22, fontWeight: '700', color: '#0F172A' },
+  logoutBtn: { padding: 8, backgroundColor: '#FEE2E2', borderRadius: 8 },
   segmentContainer: {
     flexDirection: 'row',
     backgroundColor: '#E2E8F0',
@@ -577,12 +682,7 @@ const styles = StyleSheet.create({
     padding: 4,
     marginBottom: 14,
   },
-  segmentBtn: {
-    flex: 1,
-    paddingVertical: 8,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
+  segmentBtn: { flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center' },
   segmentBtnActive: { backgroundColor: '#1E3A8A' },
   segmentText: { fontSize: 13, fontWeight: '600', color: '#475569' },
   segmentTextActive: { color: '#FFFFFF' },
@@ -651,6 +751,17 @@ const styles = StyleSheet.create({
   roleOptionActive: { backgroundColor: '#1E3A8A' },
   roleOptionText: { fontSize: 13, fontWeight: '600', color: '#475569' },
   roleOptionTextActive: { color: '#FFFFFF' },
+  btnDanger: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: '#FEE2E2',
+    borderRadius: 8,
+    height: 38,
+    marginTop: 10,
+  },
+  btnDangerText: { color: '#991B1B', fontSize: 13, fontWeight: '600' },
   emptyText: { textAlign: 'center', color: '#64748B', marginTop: 32 },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.5)', justifyContent: 'flex-end' },
   modalSheet: {
@@ -671,6 +782,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     marginBottom: 12,
     color: '#0F172A',
+  },
+  btnRegenerate: {
+    width: 44,
+    height: 44,
+    backgroundColor: '#EFF6FF',
+    borderRadius: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   catChip: {
     paddingHorizontal: 12,

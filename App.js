@@ -4,7 +4,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { BookOpen, Bookmark, Shield } from 'lucide-react-native';
+import { BookOpen, Bookmark } from 'lucide-react-native';
 
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { LoginScreen } from './src/screens/LoginScreen';
@@ -16,9 +16,7 @@ import { AdminScreen } from './src/screens/AdminScreen';
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
 
-function MainTabs() {
-  const { isAdmin } = useAuth();
-
+function StudentTabs() {
   return (
     <Tab.Navigator
       screenOptions={{
@@ -43,22 +41,12 @@ function MainTabs() {
           tabBarIcon: ({ color, size }) => <Bookmark color={color} size={size} />,
         }}
       />
-      {isAdmin && (
-        <Tab.Screen
-          name="Admin"
-          component={AdminScreen}
-          options={{
-            title: 'Admin',
-            tabBarIcon: ({ color, size }) => <Shield color={color} size={size} />,
-          }}
-        />
-      )}
     </Tab.Navigator>
   );
 }
 
 function RootNavigator() {
-  const { isAuthenticated, loadingSession } = useAuth();
+  const { isAuthenticated, isAdmin, loadingSession } = useAuth();
 
   if (loadingSession) {
     return (
@@ -70,13 +58,15 @@ function RootNavigator() {
 
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
-      {isAuthenticated ? (
-        <Stack.Screen name="Main" component={MainTabs} />
-      ) : (
+      {!isAuthenticated ? (
         <>
           <Stack.Screen name="Login" component={LoginScreen} />
           <Stack.Screen name="Register" component={RegisterScreen} />
         </>
+      ) : isAdmin ? (
+        <Stack.Screen name="AdminPanel" component={AdminScreen} />
+      ) : (
+        <Stack.Screen name="StudentHome" component={StudentTabs} />
       )}
     </Stack.Navigator>
   );

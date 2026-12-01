@@ -63,3 +63,19 @@ export const updateUserRoleRequest = (userId, rol) =>
     method: 'PATCH',
     body: JSON.stringify({ rol }),
   });
+
+  export const deactivateUserRequest = async (userId) => {
+  try {
+    return await apiFetch(`/api/users/${userId}`, {
+      method: 'DELETE',
+    });
+  } catch (err) {
+    if (err.message?.includes('404')) {
+      return await apiFetch(`/api/users/${userId}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ activo: false }),
+      });
+    }
+    throw err;
+  }
+};
