@@ -1,6 +1,6 @@
 import { apiFetch } from './apiFetch';
 
-// --- Auth (Pantallas 1 y 2) ---
+// --- Auth ---
 export const loginRequest = (credentials) =>
   apiFetch('/api/auth/login', {
     method: 'POST',
@@ -13,7 +13,7 @@ export const registerRequest = (userData) =>
     body: JSON.stringify({ ...userData, rol: 'USER' }),
   });
 
-// --- Catálogo y Gestión de Libros (Pantallas A1 y A4.1) ---
+// --- Catálogo y Gestión de Libros ---
 export const getBooksRequest = (search = '', categoria = '') => {
   const params = new URLSearchParams();
   if (search.trim()) params.append('search', search.trim());
@@ -40,7 +40,7 @@ export const updateBookRequest = (id, bookData) =>
     }),
   });
 
-// --- Préstamos y Devoluciones (Pantallas A2, A3 y A4.2) ---
+// --- Préstamos y Devoluciones ---
 export const createLoanRequest = (loanPayload) =>
   apiFetch('/api/loans/books', {
     method: 'POST',
@@ -55,7 +55,7 @@ export const returnLoanRequest = (loanId, observaciones) =>
     body: JSON.stringify({ observaciones }),
   });
 
-// --- Gestión de Usuarios (Pantallas 3 y A4.3) ---
+// --- Gestión de Usuarios, Roles y Bajas ---
 export const getUsersRequest = () => apiFetch('/api/users');
 
 export const updateUserRoleRequest = (userId, rol) =>
@@ -64,18 +64,8 @@ export const updateUserRoleRequest = (userId, rol) =>
     body: JSON.stringify({ rol }),
   });
 
-  export const deactivateUserRequest = async (userId) => {
-  try {
-    return await apiFetch(`/api/users/${userId}`, {
-      method: 'DELETE',
-    });
-  } catch (err) {
-    if (err.message?.includes('404')) {
-      return await apiFetch(`/api/users/${userId}/status`, {
-        method: 'PATCH',
-        body: JSON.stringify({ activo: false }),
-      });
-    }
-    throw err;
-  }
-};
+export const deactivateUserRequest = (userId) =>
+  apiFetch(`/api/users/${Number(userId)}/status`, {
+    method: 'PATCH',
+    body: JSON.stringify({ activo: false }),
+  });
