@@ -29,6 +29,7 @@ export function CatalogScreen() {
   const [search, setSearch] = useState('');
   const [categoria, setCategoria] = useState('Todas');
   const [loading, setLoading] = useState(true);
+  const [successMsg, setSuccessMsg] = useState('');
 
   const [selectedBook, setSelectedBook] = useState(null);
   const [fechaDevolucionEstimada, setFechaDevolucionEstimada] = useState(getDefaultReturnDate());
@@ -68,13 +69,14 @@ export function CatalogScreen() {
     try {
       setSubmitting(true);
       await createLoanRequest({
-        bookId: selectedBook.id,
-        userId: user.id,
+        bookId: selectedBook.id || selectedBook._id,
+        userId: user?.id || user?._id,
         fechaDevolucionEstimada: fechaDevolucionEstimada.trim(),
       });
-      Alert.alert('Éxito', 'Préstamo registrado correctamente.');
       setSelectedBook(null);
+      setSuccessMsg('Préstamo registrado correctamente.');
       fetchBooks();
+      setTimeout(() => setSuccessMsg(''), 4000);
     } catch (err) {
       Alert.alert('Error', err.message || 'No se pudo solicitar el préstamo.');
     } finally {
@@ -151,12 +153,18 @@ export function CatalogScreen() {
         </ScrollView>
       </View>
 
+      {successMsg ? (
+        <View style={styles.successBanner}>
+          <Text style={styles.successBannerText}>{successMsg}</Text>
+        </View>
+      ) : null}
+
       {loading ? (
         <ActivityIndicator size="large" color="#1E3A8A" style={{ marginTop: 40 }} />
       ) : (
         <FlatList
           data={books}
-          keyExtractor={(item) => String(item.id)}
+          keyExtractor={(item) => String(item.id || item._id)}
           renderItem={renderBook}
           contentContainerStyle={styles.listContent}
           ListEmptyComponent={
@@ -181,7 +189,7 @@ export function CatalogScreen() {
             <Text style={styles.label}>Fecha de devolución estimada (AAAA-MM-DD)</Text>
             <TextInput
               style={styles.input}
-              placeholder="2026-12-02"
+              placeholder="2026-12-07"
               value={fechaDevolucionEstimada}
               onChangeText={setFechaDevolucionEstimada}
             />
@@ -242,6 +250,17 @@ const styles = StyleSheet.create({
   chipActive: { backgroundColor: '#1E3A8A' },
   chipText: { fontSize: 13, fontWeight: '600', color: '#475569' },
   chipTextActive: { color: '#FFFFFF' },
+  successBanner: {
+    backgroundColor: '#DCFCE7',
+    borderColor: '#BBF7D0',
+    borderWidth: 1,
+    marginHorizontal: 16,
+    marginBottom: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+  },
+  successBannerText: { color: '#166534', fontSize: 13, fontWeight: '600' },
   listContent: { paddingHorizontal: 16, paddingBottom: 24 },
   card: {
     backgroundColor: '#FFFFFF',
