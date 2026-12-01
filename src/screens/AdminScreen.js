@@ -40,7 +40,7 @@ export function AdminScreen() {
   const { user: currentUser, logout } = useAuth();
   const [activeTab, setActiveTab] = useState('libros');
 
-  // --- Estado Pestaña 1: Libros ---
+  // --- Pestaña 1: Libros ---
   const [books, setBooks] = useState([]);
   const [loadingBooks, setLoadingBooks] = useState(false);
   const [bookModalVisible, setBookModalVisible] = useState(false);
@@ -50,18 +50,20 @@ export function AdminScreen() {
   const [customCategory, setCustomCategory] = useState('');
   const [savingBook, setSavingBook] = useState(false);
 
-  // --- Estado Pestaña 2: Préstamos Activos ---
+  // --- Pestaña 2: Préstamos ---
   const [loans, setLoans] = useState([]);
   const [loadingLoans, setLoadingLoans] = useState(false);
   const [selectedLoan, setSelectedLoan] = useState(null);
   const [observaciones, setObservaciones] = useState('Entregado en buen estado');
   const [returningLoan, setReturningLoan] = useState(false);
 
-  // --- Estado Pestaña 3: Usuarios ---
+  // --- Pestaña 3: Usuarios ---
   const [users, setUsers] = useState([]);
   const [userSearch, setUserSearch] = useState('');
   const [loadingUsers, setLoadingUsers] = useState(false);
   const [processingUserId, setProcessingUserId] = useState(null);
+
+  const getUserId = (u) => u?.id || u?._id || u?.userId || u?.email;
 
   const availableCategories = useMemo(() => {
     const bookCats = books.map((b) => b.categoria).filter(Boolean);
@@ -110,9 +112,7 @@ export function AdminScreen() {
     }
   };
 
-  // ==========================================
-  // MANEJADORES PESTAÑA 1: GESTIÓN DE LIBROS
-  // ==========================================
+  // --- Manejadores Libros ---
   const handleChange = (name, value) => {
     setBookForm((prev) => ({ ...prev, [name]: value }));
   };
@@ -126,7 +126,7 @@ export function AdminScreen() {
   };
 
   const handleSelect = (book) => {
-    setEditingBookId(book.id);
+    setEditingBookId(book.id || book._id);
     setIsCustomCategory(false);
     setCustomCategory('');
     setBookForm({
@@ -159,12 +159,13 @@ export function AdminScreen() {
       setSavingBook(true);
       if (editingBookId) {
         await updateBookRequest(editingBookId, payload);
+        setBookModalVisible(false);
         Alert.alert('Éxito', 'Libro actualizado correctamente.');
       } else {
         await createBookRequest(payload);
+        setBookModalVisible(false);
         Alert.alert('Éxito', `Libro registrado con ISBN ${payload.isbn}.`);
       }
-      setBookModalVisible(false);
       fetchBooks();
     } catch (err) {
       Alert.alert('Error', err.message || 'No se pudo guardar el libro.');
@@ -173,22 +174,20 @@ export function AdminScreen() {
     }
   };
 
-  // ==========================================
-  // MANEJADORES PESTAÑA 2: DEVOLUCIONES
-  // ==========================================
+  // --- Manejadores Devoluciones ---
   const handleOpenReturnModal = (loan) => {
     setSelectedLoan(loan);
     setObservaciones('Entregado en buen estado');
   };
 
   const handleReturn = async () => {
-    const loanId = selectedLoan.loanId || selectedLoan.id;
+    const loanId = selectedLoan.loanId || selectedLoan.id || selectedLoan._id;
 
     try {
       setReturningLoan(true);
       await returnLoanRequest(loanId, observaciones.trim() || 'Sin observaciones');
-      Alert.alert('Devolución registrada', 'El ejemplar volvió al inventario disponible.');
       setSelectedLoan(null);
+      Alert.alert('Devolución registrada', 'El ejemplar volvió al inventario disponible.');
       fetchLoans();
     } catch (err) {
       Alert.alert('Error', err.message || 'No se pudo registrar la devolución.');
@@ -197,21 +196,20 @@ export function AdminScreen() {
     }
   };
 
-  // ==========================================
-  // MANEJADORES PESTAÑA 3: USUARIOS Y ROLES
-  // ==========================================
+  // --- Manejadores Usuarios y Bajas ---
   const handleRoleChange = async (targetUser, newRole) => {
+    const targetId = getUserId(targetUser);
     if (targetUser.rol === newRole) return;
-    if (targetUser.id === currentUser?.id) {
+    if (targetId === getUserId(currentUser)) {
       Alert.alert('Acción no permitida', 'No puedes cambiar tu propio rol mientras estás conectado.');
       return;
     }
 
     try {
-      setProcessingUserId(targetUser.id);
-      await updateUserRoleRequest(targetUser.id, newRole);
+      setProcessingUserId(targetId);
+      await updateUserRoleRequest(targetId, newRole);
       setUsers((prev) =>
-        prev.map((u) => (u.id === targetUser.id ? { ...u, rol: newRole } : u))
+        prev.map((u) => (getUserId(u) === targetId ? { ...u, rol: newRole } : u))
       );
       Alert.alert('Rol actualizado', `${targetUser.nombre} ahora es ${newRole}.`);
     } catch (err) {
@@ -222,7 +220,8 @@ export function AdminScreen() {
   };
 
   const handleDeactivateUser = (targetUser) => {
-    if (targetUser.id === currentUser?.id) {
+    const targetId = getUserId(targetUser);
+    if (targetId === getUserId(currentUser)) {
       Alert.alert('Acción no permitida', 'No puedes dar de baja tu propia cuenta.');
       return;
     }
@@ -237,10 +236,10 @@ export function AdminScreen() {
           style: 'destructive',
           onPress: async () => {
             try {
-              setProcessingUserId(targetUser.id);
-              await deactivateUserRequest(targetUser.id);
+              setProcessingUserId(targetId);
+              await deactivateUserRequest(targetId);
               setUsers((prev) =>
-                prev.map((u) => (u.id === targetUser.id ? { ...u, activo: false } : u))
+                prev.map((u) => (getUserId(u) === targetId ? { ...u, activo: false } : u))
               );
               Alert.alert('Usuario dado de baja', `${targetUser.nombre} fue desactivado.`);
             } catch (err) {
@@ -263,9 +262,7 @@ export function AdminScreen() {
     );
   });
 
-  // ==========================================
-  // RENDERS DE TARJETAS POR PESTAÑA
-  // ==========================================
+  // --- Renders de Tarjetas ---
   const renderBookItem = ({ item }) => (
     <View style={styles.card}>
       <View style={styles.rowBetween}>
@@ -317,9 +314,10 @@ export function AdminScreen() {
   };
 
   const renderUserItem = ({ item }) => {
-    const isSelf = item.id === currentUser?.id;
+    const itemId = getUserId(item);
+    const isSelf = itemId === getUserId(currentUser);
     const isInactive = item.activo === false;
-    const isBusy = processingUserId === item.id;
+    const isBusy = processingUserId === itemId;
 
     return (
       <View style={[styles.card, isInactive && { opacity: 0.65 }]}>
@@ -421,7 +419,6 @@ export function AdminScreen() {
         </Pressable>
       </View>
 
-      {/* PESTAÑA 1: GESTIÓN DE LIBROS */}
       {activeTab === 'libros' && (
         <View style={{ flex: 1 }}>
           <Pressable style={styles.btnAddBook} onPress={handleOpenCreateBook}>
@@ -434,7 +431,7 @@ export function AdminScreen() {
           ) : (
             <FlatList
               data={books}
-              keyExtractor={(item) => String(item.id)}
+              keyExtractor={(item) => String(item.id || item._id)}
               renderItem={renderBookItem}
               contentContainerStyle={styles.listContent}
             />
@@ -442,7 +439,6 @@ export function AdminScreen() {
         </View>
       )}
 
-      {/* PESTAÑA 2: CONTROL DE PRÉSTAMOS ACTIVOS */}
       {activeTab === 'prestamos' && (
         <View style={{ flex: 1 }}>
           {loadingLoans ? (
@@ -450,7 +446,7 @@ export function AdminScreen() {
           ) : (
             <FlatList
               data={loans}
-              keyExtractor={(item) => String(item.loanId || item.id)}
+              keyExtractor={(item) => String(item.loanId || item.id || item._id)}
               renderItem={renderLoanItem}
               contentContainerStyle={styles.listContent}
               ListEmptyComponent={
@@ -461,7 +457,6 @@ export function AdminScreen() {
         </View>
       )}
 
-      {/* PESTAÑA 3: GESTIÓN DE USUARIOS */}
       {activeTab === 'usuarios' && (
         <View style={{ flex: 1 }}>
           <View style={styles.searchBox}>
@@ -480,7 +475,7 @@ export function AdminScreen() {
           ) : (
             <FlatList
               data={filteredUsers}
-              keyExtractor={(item) => String(item.id)}
+              keyExtractor={(item) => String(getUserId(item))}
               renderItem={renderUserItem}
               contentContainerStyle={styles.listContent}
               ListEmptyComponent={
@@ -491,7 +486,7 @@ export function AdminScreen() {
         </View>
       )}
 
-      {/* MODAL 1: CREAR / EDITAR LIBRO */}
+      {/* Modal Crear / Editar Libro */}
       <Modal visible={bookModalVisible} transparent animationType="slide">
         <View style={styles.modalOverlay}>
           <View style={styles.modalSheet}>
@@ -616,7 +611,7 @@ export function AdminScreen() {
         </View>
       </Modal>
 
-      {/* MODAL 2: REGISTRAR DEVOLUCIÓN */}
+      {/* Modal Registrar Devolución */}
       <Modal visible={Boolean(selectedLoan)} transparent animationType="slide">
         <View style={styles.modalOverlay}>
           <View style={styles.modalSheet}>
