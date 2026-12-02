@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
+  KeyboardAvoidingView,
   Modal,
   Pressable,
   ScrollView,
@@ -487,8 +488,13 @@ export function AdminScreen() {
       )}
 
       {/* Modal Crear / Editar Libro */}
-      <Modal visible={bookModalVisible} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
+      <Modal
+        visible={bookModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setBookModalVisible(false)}
+      >
+        <KeyboardAvoidingView behavior="padding" style={styles.modalOverlay}>
           <View style={styles.modalSheet}>
             <View style={styles.rowBetween}>
               <Text style={styles.modalTitle}>
@@ -499,7 +505,7 @@ export function AdminScreen() {
               </Pressable>
             </View>
 
-            <ScrollView showsVerticalScrollIndicator={false}>
+            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
               <Text style={styles.label}>ISBN (Asignación automática)</Text>
               <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
                 <TextInput
@@ -608,50 +614,57 @@ export function AdminScreen() {
               </Pressable>
             </ScrollView>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Modal Registrar Devolución */}
-      <Modal visible={Boolean(selectedLoan)} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
+      <Modal
+        visible={Boolean(selectedLoan)}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setSelectedLoan(null)}
+      >
+        <KeyboardAvoidingView behavior="padding" style={styles.modalOverlay}>
           <View style={styles.modalSheet}>
-            <View style={styles.rowBetween}>
-              <Text style={styles.modalTitle}>Registrar Devolución</Text>
-              <Pressable onPress={() => setSelectedLoan(null)}>
-                <X size={22} color="#475569" />
-              </Pressable>
-            </View>
-
-            {selectedLoan && (
-              <View style={styles.summaryBox}>
-                <Text style={styles.cardTitle}>
-                  {selectedLoan.libro || selectedLoan.book?.titulo}
-                </Text>
-                <Text style={styles.cardSub}>
-                  Alumno: {selectedLoan.usuario || selectedLoan.user?.nombre || 'N/A'}
-                </Text>
+            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+              <View style={styles.rowBetween}>
+                <Text style={styles.modalTitle}>Registrar Devolución</Text>
+                <Pressable onPress={() => setSelectedLoan(null)}>
+                  <X size={22} color="#475569" />
+                </Pressable>
               </View>
-            )}
 
-            <Text style={styles.label}>Observaciones</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="Entregado en buen estado"
-              value={observaciones}
-              onChangeText={setObservaciones}
-            />
+              {selectedLoan && (
+                <View style={styles.summaryBox}>
+                  <Text style={styles.cardTitle}>
+                    {selectedLoan.libro || selectedLoan.book?.titulo}
+                  </Text>
+                  <Text style={styles.cardSub}>
+                    Alumno: {selectedLoan.usuario || selectedLoan.user?.nombre || 'N/A'}
+                  </Text>
+                </View>
+              )}
 
-            <Pressable
-              style={[styles.btnPrimary, returningLoan && styles.btnDisabled]}
-              onPress={handleReturn}
-              disabled={returningLoan}
-            >
-              <Text style={styles.btnPrimaryText}>
-                {returningLoan ? 'Procesando...' : 'Confirmar Devolución'}
-              </Text>
-            </Pressable>
+              <Text style={styles.label}>Observaciones</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="Entregado en buen estado"
+                value={observaciones}
+                onChangeText={setObservaciones}
+              />
+
+              <Pressable
+                style={[styles.btnPrimary, returningLoan && styles.btnDisabled]}
+                onPress={handleReturn}
+                disabled={returningLoan}
+              >
+                <Text style={styles.btnPrimaryText}>
+                  {returningLoan ? 'Procesando...' : 'Confirmar Devolución'}
+                </Text>
+              </Pressable>
+            </ScrollView>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </SafeAreaView>
   );

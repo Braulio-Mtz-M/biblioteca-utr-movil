@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
+  KeyboardAvoidingView,
   Modal,
   Pressable,
   ScrollView,
@@ -173,43 +174,50 @@ export function CatalogScreen() {
         />
       )}
 
-      <Modal visible={Boolean(selectedBook)} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
+      <Modal
+        visible={Boolean(selectedBook)}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setSelectedBook(null)}
+      >
+        <KeyboardAvoidingView behavior="padding" style={styles.modalOverlay}>
           <View style={styles.modalSheet}>
-            <Text style={styles.modalTitle}>Solicitar Préstamo</Text>
+            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+              <Text style={styles.modalTitle}>Solicitar Préstamo</Text>
 
-            {selectedBook && (
-              <View style={styles.summaryBox}>
-                <Text style={styles.bookTitle}>{selectedBook.titulo}</Text>
-                <Text style={styles.bookAuthor}>Autor: {selectedBook.autor}</Text>
-                <Text style={styles.bookIsbn}>ISBN: {selectedBook.isbn}</Text>
+              {selectedBook && (
+                <View style={styles.summaryBox}>
+                  <Text style={styles.bookTitle}>{selectedBook.titulo}</Text>
+                  <Text style={styles.bookAuthor}>Autor: {selectedBook.autor}</Text>
+                  <Text style={styles.bookIsbn}>ISBN: {selectedBook.isbn}</Text>
+                </View>
+              )}
+
+              <Text style={styles.label}>Fecha de devolución estimada (AAAA-MM-DD)</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="2026-12-07"
+                value={fechaDevolucionEstimada}
+                onChangeText={setFechaDevolucionEstimada}
+              />
+
+              <View style={styles.modalActions}>
+                <Pressable style={styles.btnSecondary} onPress={() => setSelectedBook(null)}>
+                  <Text style={styles.btnSecondaryText}>Cancelar</Text>
+                </Pressable>
+                <Pressable
+                  style={[styles.btnPrimary, { flex: 1 }, submitting && styles.btnDisabled]}
+                  onPress={handleSubmit}
+                  disabled={submitting}
+                >
+                  <Text style={styles.btnPrimaryText}>
+                    {submitting ? 'Confirmando...' : 'Confirmar Préstamo'}
+                  </Text>
+                </Pressable>
               </View>
-            )}
-
-            <Text style={styles.label}>Fecha de devolución estimada (AAAA-MM-DD)</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="2026-12-07"
-              value={fechaDevolucionEstimada}
-              onChangeText={setFechaDevolucionEstimada}
-            />
-
-            <View style={styles.modalActions}>
-              <Pressable style={styles.btnSecondary} onPress={() => setSelectedBook(null)}>
-                <Text style={styles.btnSecondaryText}>Cancelar</Text>
-              </Pressable>
-              <Pressable
-                style={[styles.btnPrimary, { flex: 1 }, submitting && styles.btnDisabled]}
-                onPress={handleSubmit}
-                disabled={submitting}
-              >
-                <Text style={styles.btnPrimaryText}>
-                  {submitting ? 'Confirmando...' : 'Confirmar Préstamo'}
-                </Text>
-              </Pressable>
-            </View>
+            </ScrollView>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </SafeAreaView>
   );
@@ -298,6 +306,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     padding: 20,
+    maxHeight: '85%',
   },
   modalTitle: { fontSize: 20, fontWeight: '700', color: '#0F172A', marginBottom: 12 },
   summaryBox: { backgroundColor: '#F8FAFC', padding: 12, borderRadius: 8, marginBottom: 14 },
